@@ -3,43 +3,148 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EnergyCoin App</title>
+    <title>EnergyCoin Mini App</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
-        body { font-family: sans-serif; background: #f0f2f5; color: #333; margin: 0; padding: 20px; }
-        .card { background: white; border-radius: 15px; padding: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 20px; }
-        .balance { font-size: 24px; font-weight: bold; color: #007bff; }
-        .task-list { list-style: none; padding: 0; }
-        .task-item { background: #fff; padding: 15px; border-radius: 10px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #ddd; }
-        button { background: #0088cc; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: #f4f7f9; 
+            color: #222; 
+            margin: 0; 
+            padding: 20px; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .card { 
+            background: linear-gradient(135deg, #0088cc, #0055ff);
+            color: white;
+            border-radius: 20px; 
+            padding: 25px; 
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1); 
+            margin-bottom: 30px; 
+            width: 100%;
+            max-width: 350px;
+            text-align: center;
+        }
+        .balance-label { font-size: 14px; opacity: 0.9; text-transform: uppercase; letter-spacing: 1px; }
+        .balance { font-size: 32px; font-weight: 800; margin-top: 10px; }
+        
+        h3 { align-self: flex-start; width: 100%; max-width: 350px; margin-bottom: 15px; color: #555; }
+        
+        .task-list { width: 100%; max-width: 350px; }
+        .task-item { 
+            background: white; 
+            padding: 15px; 
+            border-radius: 12px; 
+            margin-bottom: 12px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05); 
+        }
+        .task-info span { font-weight: 500; display: block; }
+        .task-info small { color: #888; }
+        
+        button { 
+            background: #31b545; 
+            color: white; 
+            border: none; 
+            padding: 10px 15px; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            font-weight: bold;
+            transition: transform 0.1s;
+        }
+        button:active { transform: scale(0.95); }
+        button:disabled { background: #ccc; }
     </style>
 </head>
 <body>
+
     <div class="card">
-        <div>Ваш баланс:</div>
-        <div class="balance">500 ⚡️ EnergyCoins</div>
+        <div class="balance-label">Мой Баланс</div>
+        <div id="balance-display" class="balance">0 ⚡️</div>
     </div>
 
-    <h3>Доступные задания</h3>
+    <h3>Задания для активности</h3>
     <div class="task-list">
         <div class="task-item">
-            <span>Лайк поста в VK</span>
-            <button onclick="completeTask(50)">+50 ⚡️</button>
+            <div class="task-info">
+                <span>Лайк в VK</span>
+                <small>Награда: 50 ⚡️</small>
+            </div>
+            <button onclick="completeTask(50, this)">Выполнить</button>
         </div>
+
         <div class="task-item">
-            <span>Репост в Telegram</span>
-            <button onclick="completeTask(100)">+100 ⚡️</button>
+            <div class="task-info">
+                <span>Пост в LinkedIn</span>
+                <small>Награда: 150 ⚡️</small>
+            </div>
+            <button onclick="completeTask(150, this)">Выполнить</button>
         </div>
     </div>
 
     <script>
         const tg = window.Telegram.WebApp;
-        tg.expand(); // Развернуть на весь экран
+        tg.expand(); // Расширяем приложение на все окно
 
-        function completeTask(reward) {
-            alert("Задание отправлено на проверку! Вы получите " + reward + " монет.");
-            // Здесь будет логика уведомления администратора
+        // Настройки: ЗАМЕНИ ЭТОТ URL НА СВОЙ
+        const SERVER_URL = "https://твой-адрес-сервера.com"; 
+        
+        // Получаем данные пользователя из Telegram
+        const user = tg.initDataUnsafe.user;
+        const userId = user ? user.id : 12345; // 12345 - заглушка для тестов в браузере
+
+        // Элемент баланса
+        const balanceElement = document.getElementById('balance-display');
+
+        // Функция загрузки данных с сервера
+        async function loadData() {
+            try {
+                const response = await fetch(`${SERVER_URL}/get_balance/${userId}`);
+                if (response.ok) {
+                    const data = await response.json();
+                    balanceElement.innerText = `${data.balance} ⚡️`;
+                }
+            } catch (error) {
+                console.error("Ошибка загрузки баланса:", error);
+                tg.showAlert("Не удалось соединиться с сервером.");
+            }
         }
+
+        // Функция отправки выполненного задания
+        async function completeTask(reward, btn) {
+            btn.disabled = true; // Блокируем кнопку, чтобы не нажимали много раз
+            
+            try {
+                const response = await fetch(`${SERVER_URL}/add_coins`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        user_id: userId, 
+                        reward: reward 
+                    })
+                });
+
+                if (response.ok) {
+                    tg.showScanQrPopup({ text: "Задание отправлено на проверку!" }); // Декоративный эффект
+                    setTimeout(() => tg.closeScanQrPopup(), 2000);
+                    
+                    await loadData(); // Обновляем баланс после начисления
+                } else {
+                    tg.showAlert("Произошла ошибка при начислении.");
+                    btn.disabled = false;
+                }
+            } catch (error) {
+                tg.showAlert("Сервер недоступен.");
+                btn.disabled = false;
+            }
+        }
+
+        // Запускаем загрузку данных при открытии приложения
+        loadData();
     </script>
 </body>
 </html>
